@@ -8,7 +8,7 @@ A simple, reusable GitHub Action for creating releases with automatic branch man
 -   📝 **Precise changelogs** - specify previous version like GitHub UI
 -   🌿 **Automatic branch creation** (e.g., `2025.29.0` → `2025.29.x` for hotfixes)
 -   📋 **Draft mode** - review before publishing
--   🔄 **Conflict handling** - automatically replaces existing releases/tags
+-   🔄 **Safe retries** - refresh drafts and preserve published releases
 -   🎯 **Zero configuration** - uses repository context automatically
 
 ## 🎮 Quick Start
@@ -317,16 +317,20 @@ The action automatically creates a release branch for hotfixes:
 -   `2025.30.12` → `2025.30.x`
 -   `1.5.3` → `1.5.x`
 
-If the branch already exists, it updates it to point to the new release.
+The action pushes the tag and release branch together. If either update is rejected, the push fails. GitHub release metadata is written after the push, so a failed API request can leave a tag without a release.
 
 ### Conflict Resolution
 
-If a release or tag already exists:
+| Existing state | Behavior |
+| --- | --- |
+| Draft | Refresh the tag and branch, regenerate notes and update the draft in place. Set `draft` to `false` to publish it. |
+| Published at the requested commit | A publish retry succeeds without writing to GitHub or resetting the hotfix branch. A draft request fails. |
+| Published at a different commit or missing its tag | Stop and use a new version. |
+| Tag without a release | Resume only if the tag points to the requested commit. |
 
-1. Deletes the existing release
-2. Deletes the existing tag (locally and remotely)
-3. Creates the new tag and release
-4. Updates the release branch
+Run only one release for a version at a time. The action checks the remote refs before pushing, but Git and the GitHub releases API are separate operations. Draft rebuilds require permission to move a draft tag.
+
+Run `bash tests/release.sh` to check these cases using local Git repositories and a simulated GitHub CLI.
 
 ## ✅ Benefits
 
